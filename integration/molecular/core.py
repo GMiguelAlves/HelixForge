@@ -94,22 +94,43 @@ def _base_row(assay: str, kind: str, row: dict[str, str], reference_id: str, can
     }
 
 
-def _build_long(rna: dict[str, list[dict[str, str]]], chip: dict[str, list[dict[str, str]]], reference_id: str, entities: dict[tuple[str, str], str], contrasts: dict[tuple[str, str], str], marks: dict[str, str]) -> list[dict[str, str]]:
+def _db_region(row, catalog_id, tested_regions):
+    region = tested_regions.get((catalog_id, row["peak_id"]))
+    if region is None or region["mark_or_factor"] != row["mark_or_factor"]:
+        raise ValueError(f"DB evidence {row['evidence_id']} has no matching region in {catalog_id}")
+    return region
+
+
+def _build_long(rna: dict[str, list[dict[str, str]]], chip: dict[str, list[dict[str, str]]], reference_id: str, entities: dict[tuple[str, str], str], contrasts: dict[tuple[str, str], str], marks: dict[str, str], region_catalogs: dict[str, str]) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     peak_to_genes: dict[str, list[str]] = defaultdict(list)
+    db_to_genes: dict[tuple[str, str], list[str]] = defaultdict(list)
+    tested_regions: dict[tuple[str, str], dict[str, str]] = {}
+    catalog_ids = set(region_catalogs.values())
     peak_positions: dict[str, str] = {}
     known_peaks: set[str] = set()
     for kind in ("peak", "consensus"):
         for row in chip.get(kind, []):
+            if row["source_artifact_id"] in catalog_ids:
+                key = (row["source_artifact_id"], row["peak_id"])
+                if key in tested_regions:
+                    raise ValueError(f"duplicate peak {row['peak_id']} in DB catalog {row['source_artifact_id']}")
+                tested_regions[key] = row
+                continue
             known_peaks.add(row["peak_id"])
             if row.get("chromosome") and row.get("start") and row.get("end"):
                 peak_positions[row["peak_id"]] = f"{row['chromosome']}:{row['start']}-{row['end']}"
     for row in chip.get("peak_gene", []):
-        if known_peaks and row["peak_id"] not in known_peaks:
-            raise ValueError(f"peak-gene evidence {row['evidence_id']} references unknown peak {row['peak_id']}")
         canonical = entities.get(("chipseq", row["source_entity_id"]))
         if not canonical:
             raise ValueError(f"cannot reconcile ChIP entity {row['source_entity_id']!r}")
+        catalog_id = region_catalogs.get(row["source_artifact_id"])
+        if catalog_id:
+            _db_region(row, catalog_id, tested_regions)
+            db_to_genes[(catalog_id, row["peak_id"])].append(canonical)
+            continue
+        if known_peaks and row["peak_id"] not in known_peaks:
+            raise ValueError(f"peak-gene evidence {row['evidence_id']} references unknown peak {row['peak_id']}")
         peak_to_genes[row["peak_id"]].append(canonical)
         integrated = _base_row("chipseq", "peak_gene", row, reference_id, canonical, "gene", contrasts, marks)
         if not integrated["position"]:
@@ -127,7 +148,13 @@ def _build_long(rna: dict[str, list[dict[str, str]]], chip: dict[str, list[dict[
             rows.append(_base_row("chipseq", kind, row, reference_id, canonical, "region", contrasts, marks))
     for row in chip.get("differential_binding", []):
         canonical_gene = entities.get(("chipseq", row.get("source_entity_id", ""))) if row.get("source_entity_id") else None
-        targets = [canonical_gene] if canonical_gene else peak_to_genes.get(row.get("peak_id", ""), [])
+        catalog_id = region_catalogs.get(row["source_artifact_id"])
+        if catalog_id:
+            region = _db_region(row, catalog_id, tested_regions)
+            row = {**row, **{field: region[field] for field in ("chromosome", "start", "end")}}
+            targets = db_to_genes.get((catalog_id, row["peak_id"]), [])
+        else:
+            targets = [canonical_gene] if canonical_gene else peak_to_genes.get(row.get("peak_id", ""), [])
         if targets:
             for index, target in enumerate(targets, 1):
                 rows.append(_base_row("chipseq", "differential_binding", row, reference_id, target, "gene", contrasts, marks, f".gene{index}" if len(targets) > 1 else ""))
@@ -194,9 +221,15 @@ def build_master_evidence(rna_dir: Path, chip_dir: Path, harmonization_dir: Path
         raise ValueError("harmonization reference does not match evidence bundles")
     entity_rows, entities, contrasts, marks = _lookups(harmonization_dir)
     reference_id = rna_manifest["reference_id"]
-    long_rows = _build_long(rna_data, chip_data, reference_id, entities, contrasts, marks)
+    region_catalogs = {
+        item["artifact_id"]: item["region_catalog_id"]
+        for item in chip_manifest["artifact_catalog"]
+        if item.get("region_catalog_id")
+    }
+    long_rows = _build_long(rna_data, chip_data, reference_id, entities, contrasts, marks, region_catalogs)
     peak_rows = _peak_aggregation(long_rows)
-    master_rows = _master_rows(entity_rows, long_rows, "peak_gene" in chip_data, reference_id)
+    has_peak_gene = any(row["source_artifact_id"] not in region_catalogs for row in chip_data.get("peak_gene", []))
+    master_rows = _master_rows(entity_rows, long_rows, has_peak_gene, reference_id)
     output.mkdir(parents=True, exist_ok=True)
     write_tsv(output / "master_evidence_long.tsv", LONG_FIELDS, long_rows)
     write_tsv(output / "master_evidence.tsv", MASTER_FIELDS, master_rows)

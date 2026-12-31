@@ -160,6 +160,21 @@ count matrix, model and every contrast. Downstream annotation, motif, enrichment
 tracks, reports and Integration APIs must consume this manifest instead of
 reconstructing paths.
 
+### Portable tested-region artifacts
+
+In DB-enabled ChIP-seq `full` runs, the terminal manifest includes one BED4
+catalog per fitted model (`peak_set`, role `differential_binding_region_catalog`).
+It projects the coordinates and peak IDs shared by that model's contrast TSVs
+after the explicit count filter, including rows with missing adjusted p-values.
+The catalog records its contrast sources and checksum. A matching
+`peak_gene_annotation` artifact links those regions to genes using the pinned
+`python_interval_v1` overlap-priority policy on the same reference. Each
+contrast and its gene annotation declare the catalog ID and model-specific mark.
+
+Integrative uses the matching catalog and annotation to link Differential
+Binding observations. The associations support those tests without adding
+independent consensus peak-gene observations.
+
 ## Retired implementation
 
 The dedicated mode always uses this native API. Native results deliberately do

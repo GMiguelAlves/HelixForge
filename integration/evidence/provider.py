@@ -192,7 +192,10 @@ def build_evidence(manifest: dict[str, Any], bindings: dict[str, Path], output: 
             checksum = artifact["checksum"]
             if checksum.get("algorithm") != "sha256" or sha256(bindings[artifact["artifact_id"]]) != checksum.get("value"):
                 raise ValueError(f"artifact {artifact['artifact_id']} checksum mismatch")
-        catalog.append({"artifact_id": artifact["artifact_id"], "artifact_type": artifact["artifact_type"], "classification": _classification(artifact["artifact_type"]), "reference_id": artifact["reference_id"], "source": artifact["source"], "provenance": artifact["provenance"], "bound": artifact["artifact_id"] in bindings})
+        entry = {"artifact_id": artifact["artifact_id"], "artifact_type": artifact["artifact_type"], "classification": _classification(artifact["artifact_type"]), "reference_id": artifact["reference_id"], "source": artifact["source"], "provenance": artifact["provenance"], "bound": artifact["artifact_id"] in bindings}
+        if artifact.get("metadata", {}).get("region_catalog_id"):
+            entry["region_catalog_id"] = artifact["metadata"]["region_catalog_id"]
+        catalog.append(entry)
     datasets = _rna(manifest, bindings, output) if assay == "rnaseq" else _chip(manifest, bindings, output)
     document = {"schema_version": "1.0", "evidence_model_version": "1.1", "type": "evidence_manifest", "id": f"{manifest['id']}.evidence", "assay": assay, "run_id": manifest["run"]["run_id"], "reference_id": manifest["reference"]["reference_id"], "reference": manifest["reference"], "source_run_manifest_id": manifest["id"], "status": "complete" if datasets else "complete_empty", "contrasts": manifest.get("contrasts", []), "datasets": datasets, "artifact_catalog": catalog, "provenance": {"provider": f"{assay}_evidence_provider", "provider_version": "1.1", "source_run_manifest_id": manifest["id"]}}
     errors = validate_evidence_manifest(document, output)

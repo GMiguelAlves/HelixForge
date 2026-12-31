@@ -1,0 +1,10 @@
+name: db_tested_regions
+description: Project the tested regions for one Differential Binding model from its contrast results.
+keywords: [chipseq, differential-binding, provenance]
+input:
+  - meta: Model, reference, mark, replicate and catalog identities.
+  - results: Native Differential Binding contrast result tables.
+  - manifests: Corresponding native contrast manifests.
+  - program: Versioned region projection source.
+output:
+  - artifacts: BED4 catalog and its checksummed source manifest.

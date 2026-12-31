@@ -12,6 +12,11 @@ contract/model versions evolve independently as documented in
 - Preserve artifact identity when Native Integrative stages files with the
   same name from different manifest locations.
 
+### Added
+
+- Publish fitted Differential Binding regions and matching gene associations in
+  portable ChIP-seq manifests, with model and mark identity for Integrative.
+
 ## [1.2.6] - 2026-12-31
 
 ### Fixed

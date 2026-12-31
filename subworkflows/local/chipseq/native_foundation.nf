@@ -13,6 +13,7 @@ include { PEAK_CALLING } from './peak_calling'
 include { PEAK_QC } from './peak_qc'
 include { CONSENSUS_IDR } from './consensus'
 include { DIFFERENTIAL_BINDING } from './differential_binding'
+include { DB_REGION_EVIDENCE } from './db_region_evidence'
 include { CHIPSEQ_REFERENCE_BUNDLE } from '../../../modules/local/chipseq_reference_bundle/main'
 include { PEAK_ANNOTATION } from './peak_annotation'
 include { TRACK_GENERATION } from './tracks'
@@ -504,6 +505,13 @@ workflow CHIPSEQ_NATIVE_FOUNDATION {
                                 annotation_references = reference_bundle_artifacts_ch.map { reference_meta, reference, annotation, manifest ->
                                     tuple(reference_meta.genome_id, reference, annotation, manifest)
                                 }
+                                db_region_records = channel.empty()
+                                db_region_manifests = channel.empty()
+                                if (db_enabled) {
+                                    DB_REGION_EVIDENCE(db_contrast_results_ch, db_contrast_manifest_ch, annotation_references)
+                                    db_region_records = DB_REGION_EVIDENCE.out.records
+                                    db_region_manifests = DB_REGION_EVIDENCE.out.manifests
+                                }
                                 annotation_sources = CONSENSUS_IDR.out.artifacts
                                     .map { consensus_meta, directory -> tuple(consensus_meta.id, consensus_meta, directory) }
                                     .join(CONSENSUS_IDR.out.provider_manifests.map { consensus_meta, manifest -> tuple(consensus_meta.id, manifest) })
@@ -740,19 +748,6 @@ workflow CHIPSEQ_NATIVE_FOUNDATION {
                                         source: [type: 'helixforge', name: 'DESeq2', version: null], metadata: [:]
                                     ], results)
                                 }
-                                db_contrast_terminal_records = db_contrast_results_ch
-                                    .combine(full_marks_bundle_ch)
-                                    .map { db_meta, results, mark_bundle ->
-                                    def marks = mark_bundle.values
-                                    tuple([
-                                        artifact_id: "${db_meta.id}.differential_binding", artifact_type: 'differential_binding', assay: 'chipseq',
-                                        format: 'tsv', entity_level: 'peak', contrast_id: db_meta.contrast_id, sample_ids: [],
-                                        condition: null, stage: null, mark_or_factor: null, marks_or_factors: marks,
-                                        peak_type: null, role: 'contrast_results', producer_manifest_id: db_meta.id, producer_process: 'DESEQ2_DB_CONTRAST',
-                                        location: [kind: 'producer_relative', path: results.name, base_path: null, producer_manifest_id: db_meta.id],
-                                        source: [type: 'helixforge', name: 'DESeq2', version: null], metadata: [analysis_id: db_meta.analysis_id, model_id: db_meta.model_id]
-                                    ], results)
-                                }
                                 annotation_terminal_records = PEAK_ANNOTATION.out.artifacts
                                     .combine(full_marks_bundle_ch)
                                     .map { annotation_meta, directory, mark_bundle ->
@@ -794,7 +789,7 @@ workflow CHIPSEQ_NATIVE_FOUNDATION {
                                     .mix(peak_qc_terminal_records)
                                     .mix(consensus_terminal_records)
                                     .mix(db_terminal_records)
-                                    .mix(db_contrast_terminal_records)
+                                    .mix(db_region_records)
                                     .mix(annotation_terminal_records)
                                     .mix(track_terminal_records)
                                     .mix(report_terminal_records)
@@ -806,7 +801,7 @@ workflow CHIPSEQ_NATIVE_FOUNDATION {
                                         groovy.json.JsonOutput.toJson(ordered.collect { value -> value[0] }).bytes.encodeBase64().toString()
                                     )
                                 }
-                                terminal_source_manifests_ch = full_manifest_files_ch.toList().map { manifests -> tuple('terminal_manifest', manifests) }
+                                terminal_source_manifests_ch = full_manifest_files_ch.mix(db_region_manifests).toList().map { manifests -> tuple('terminal_manifest', manifests) }
                                 terminal_metadata_ch = active_plan.map { plan -> tuple('terminal_manifest', plan) }
                                 terminal_reference_manifest_ch = reference_bundle_artifacts_ch.map { _meta, _reference, _annotation, manifest -> tuple('terminal_manifest', manifest) }
                                 terminal_inputs = terminal_record_bundle
