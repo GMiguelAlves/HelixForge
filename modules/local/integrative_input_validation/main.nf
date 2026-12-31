@@ -38,8 +38,8 @@ process INTEGRATIVE_INPUT_VALIDATION {
     printf 'stub\n' > integrative_inputs/chipseq_artifacts/stub/artifact.tsv
     printf '{"schema_version":"1.0","type":"rnaseq_run_manifest","id":"stub.rna","status":"stub","run":{"run_id":"stub"},"reference":{"reference_id":"stub"},"artifacts":[]}\n' > integrative_inputs/rnaseq_run_manifest.json
     printf '{"schema_version":"1.0","type":"chipseq_run_manifest","id":"stub.chip","status":"stub","run":{"run_id":"stub"},"reference":{"reference_id":"stub"},"artifacts":[]}\n' > integrative_inputs/chipseq_run_manifest.json
-    printf '{"bindings":[]}\n' > integrative_inputs/rnaseq_bindings.json
-    printf '{"bindings":[]}\n' > integrative_inputs/chipseq_bindings.json
+    printf '{"bindings":[{"artifact_id":"stub.rna","declared_index":0,"staged_path":"stub/artifact.tsv"}]}\n' > integrative_inputs/rnaseq_bindings.json
+    printf '{"bindings":[{"artifact_id":"stub.chip","declared_index":0,"staged_path":"stub/artifact.tsv"}]}\n' > integrative_inputs/chipseq_bindings.json
     printf '{"schema_version":"1.0","type":"integrative_input_validation","status":"stub","reference_compatibility":"compatible","inputs":[]}\n' > integrative_inputs/input_validation.json
     printf '[STUB] Integrative input validation\n' > integrative_input_validation.log
     printf '"INTEGRATIVE_INPUT_VALIDATION":\n    python: stub\n    integration_api: "1.0"\n' > integrative_input_validation.versions.yml

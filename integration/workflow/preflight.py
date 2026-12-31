@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from integration.evidence.io import safe_id, sha256
+from integration.evidence.io import sha256
 
 
 RNA_EVIDENCE_TYPES = {
@@ -101,11 +101,16 @@ def _materialize(document: dict[str, Any], manifest: Path, artifact_root: Path, 
         if artifact.get("artifact_type") not in allowed:
             continue
         source = _source_path(manifest, artifact_root, artifact)
-        relative = Path(safe_id(artifact["artifact_id"])) / source.name
-        target = target_root / relative
+        declared_index = len(bindings)
+        staged_path = Path(str(declared_index)) / source.name
+        target = target_root / staged_path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-        bindings.append({"artifact_id": artifact["artifact_id"], "declared_name": source.name})
+        bindings.append({
+            "artifact_id": artifact["artifact_id"],
+            "declared_index": declared_index,
+            "staged_path": staged_path.as_posix(),
+        })
     if not bindings:
         raise ValueError(f"{assay} manifest exposes no Integration Evidence artifacts")
     (output / f"{assay}_bindings.json").write_text(json.dumps({"bindings": bindings}, indent=2, sort_keys=True) + "\n", encoding="utf-8")

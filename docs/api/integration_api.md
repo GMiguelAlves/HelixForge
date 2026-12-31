@@ -84,6 +84,10 @@ relocate producer-relative artifacts by supplying the corresponding upstream
 manifest location. The filesystem validator accepts an explicit base-path map;
 schema and semantic validation do not require local files to exist.
 
+Different artifact IDs can refer to files with the same name in separate
+directories. Native Integrative resolves each manifest location and stages
+its file with an explicit binding to the original artifact ID.
+
 ## Validation layers
 
 `bin/validate_integration_manifest.py` exposes three independent checks:
