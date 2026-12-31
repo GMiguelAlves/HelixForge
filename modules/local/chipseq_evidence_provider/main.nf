@@ -29,7 +29,8 @@ process CHIPSEQ_EVIDENCE_PROVIDER {
     tuple val(meta), path('chipseq_evidence.done'), emit: status
 
     script:
-    def artifactArgs = declared_artifacts.collect { value -> "--declared-artifact '${value}'" }.join(' ')
+    def artifact_list = declared_artifacts instanceof List ? declared_artifacts : [declared_artifacts]
+    def artifactArgs = artifact_list.collect { value -> "--declared-artifact '${value}'" }.join(' ')
     """
     set -o pipefail
     build_evidence.py \

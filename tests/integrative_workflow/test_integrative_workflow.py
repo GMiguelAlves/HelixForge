@@ -34,16 +34,25 @@ ANNOTATION = ROOT / "tests" / "integrative_legacy_characterization" / "fixture" 
 GOLDEN_FUNCTIONAL = ROOT / "tests" / "integrative_legacy_characterization" / "golden" / "functional" / "100-functional-analysis" / "functional_enrichment.tsv"
 
 
+def prepared_bindings(prepared: Path, assay: str) -> dict[str, Path]:
+    bindings_path = prepared / f"{assay}_bindings.json"
+    entries = json.loads(bindings_path.read_text(encoding="utf-8"))["bindings"]
+    artifact_root = prepared / f"{assay}_artifacts"
+    declared = [
+        artifact_root / entry["staged_path"]
+        for entry in sorted(entries, key=lambda entry: entry["declared_index"])
+    ]
+    return load_bindings(bindings_path, declared)
+
+
 def native_components(root: Path):
     fixture = root / "fixture"
     rna_manifest, chip_manifest = build_fixture(fixture)
     prepared = root / "prepared"
     prepare_inputs(rna_manifest, rna_manifest.parent / "integration_artifacts", chip_manifest, chip_manifest.parent / "integration_artifacts", prepared)
     rna_evidence, chip_evidence = root / "rna_evidence", root / "chip_evidence"
-    rna_declared = sorted((prepared / "rnaseq_artifacts").glob("*/*"))
-    chip_declared = sorted((prepared / "chipseq_artifacts").glob("*/*"))
-    rna_bindings = load_bindings(prepared / "rnaseq_bindings.json", rna_declared)
-    chip_bindings = load_bindings(prepared / "chipseq_bindings.json", chip_declared)
+    rna_bindings = prepared_bindings(prepared, "rnaseq")
+    chip_bindings = prepared_bindings(prepared, "chipseq")
     build_evidence(json.loads((prepared / "rnaseq_run_manifest.json").read_text()), rna_bindings, rna_evidence)
     build_evidence(json.loads((prepared / "chipseq_run_manifest.json").read_text()), chip_bindings, chip_evidence)
     harmonization, integration = root / "harmonization", root / "integration"
@@ -69,11 +78,31 @@ class IntegrativePreflightTest(unittest.TestCase):
             self.assertEqual("compatible", report["reference_compatibility"])
             self.assertGreater(report["inputs"][0]["bound_artifacts"], 0)
             self.assertTrue((root / "prepared" / "rnaseq_bindings.json").is_file())
-            bindings = load_bindings(
-                root / "prepared" / "chipseq_bindings.json",
-                list(reversed(sorted((root / "prepared" / "chipseq_artifacts").glob("*/*")))),
-            )
+            bindings = prepared_bindings(root / "prepared", "chipseq")
             self.assertEqual({"chip.annotation", "chip.db"}, set(bindings))
+
+    def test_same_name_consensus_keeps_each_artifact_and_checksum(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            rna, chip = build_fixture(root / "fixture", same_name_consensus=True)
+            prepared = root / "prepared"
+            prepare_inputs(rna, rna.parent / "integration_artifacts", chip, chip.parent / "integration_artifacts", prepared)
+            document = json.loads(chip.read_text(encoding="utf-8"))
+            consensus = [item for item in document["artifacts"] if item["artifact_type"] == "consensus_peaks"]
+            self.assertGreater(len(consensus), 1)
+
+            bindings = prepared_bindings(prepared, "chipseq")
+            paths = [bindings[item["artifact_id"]] for item in consensus]
+            self.assertEqual({"consolidated_peaks.bed"}, {path.name for path in paths})
+            self.assertEqual(len(consensus), len({path.parent for path in paths}))
+            for item, path in zip(consensus, paths):
+                with self.subTest(artifact_id=item["artifact_id"]):
+                    self.assertEqual(item["checksum"]["value"], sha256(path))
+
+            build_evidence(document, bindings, root / "evidence")
+            paths[0].write_text(paths[1].read_text(encoding="utf-8"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"artifact chip\.consensus\..* checksum mismatch"):
+                build_evidence(document, bindings, root / "modified_evidence")
 
     def test_incompatible_annotation_fails_early(self):
         with tempfile.TemporaryDirectory() as directory:

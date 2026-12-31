@@ -11,6 +11,17 @@ include { INTEGRATIVE_VISUALIZATION } from '../../../modules/local/integrative_v
 include { INTEGRATIVE_REPORT } from '../../../modules/local/integrative_report/main'
 include { INTEGRATIVE_RUN_MANIFEST } from '../../../modules/local/integrative_run_manifest/main'
 
+def evidence_provider_inputs(meta, bundle, assay) {
+    def manifest = file("${bundle}/${assay}_run_manifest.json", checkIfExists: true)
+    def bindings = file("${bundle}/${assay}_bindings.json", checkIfExists: true)
+    def entries = new groovy.json.JsonSlurper().parseText(bindings.text).bindings
+    // Stage each declared file in index order to preserve identity and deep caching.
+    def artifacts = entries.sort { entry -> entry.declared_index }.collect { entry ->
+        file("${bundle}/${assay}_artifacts/${entry.staged_path}", checkIfExists: true, glob: false)
+    }
+    tuple(meta, manifest, bindings, artifacts)
+}
+
 workflow NATIVE_INTEGRATION {
     take:
     rna_bundle
@@ -30,10 +41,10 @@ workflow NATIVE_INTEGRATION {
     INTEGRATIVE_INPUT_VALIDATION(paired_inputs)
 
     rna_provider_inputs = INTEGRATIVE_INPUT_VALIDATION.out.artifacts.map { meta, bundle ->
-        tuple(meta, file("${bundle}/rnaseq_run_manifest.json", checkIfExists: true), file("${bundle}/rnaseq_bindings.json", checkIfExists: true), file("${bundle}/rnaseq_artifacts/*/*", checkIfExists: true))
+        evidence_provider_inputs(meta, bundle, 'rnaseq')
     }
     chip_provider_inputs = INTEGRATIVE_INPUT_VALIDATION.out.artifacts.map { meta, bundle ->
-        tuple(meta, file("${bundle}/chipseq_run_manifest.json", checkIfExists: true), file("${bundle}/chipseq_bindings.json", checkIfExists: true), file("${bundle}/chipseq_artifacts/*/*", checkIfExists: true))
+        evidence_provider_inputs(meta, bundle, 'chipseq')
     }
     RNASEQ_EVIDENCE_PROVIDER(rna_provider_inputs)
     CHIPSEQ_EVIDENCE_PROVIDER(chip_provider_inputs)

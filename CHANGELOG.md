@@ -7,6 +7,11 @@ contract/model versions evolve independently as documented in
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve artifact identity when Native Integrative stages files with the
+  same name from different manifest locations.
+
 ## [1.2.6] - 2026-12-31
 
 ### Fixed
