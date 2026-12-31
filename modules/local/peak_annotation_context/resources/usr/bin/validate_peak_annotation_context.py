@@ -180,7 +180,7 @@ def main():
             raise ValueError("retired experimental broad provider is not supported; no automatic fallback is performed")
         ref_doc = load_json(args.reference_manifest, "reference manifest")
         source_type = peak_doc.get("type")
-        if source_type not in {"peak_calling", "consensus", "idr"}:
+        if source_type not in {"peak_calling", "consensus", "idr", "differential_binding_region_catalog"}:
             raise ValueError(f"unsupported peak manifest type {source_type!r}")
         source_id = safe_id(peak_doc.get("id"), "peak manifest id")
         request_id = safe_id(meta.get("id"), "annotation id")
@@ -194,7 +194,12 @@ def main():
         if str(meta.get("genome_id")) != genome_id:
             raise ValueError("metadata genome_id does not match peak manifest")
         peak_sha = sha256(args.peaks)
-        expected_peak_sha = artifact_checksum(peak_doc, ("peaks", "consolidated_bed", "consolidated_peaks"))
+        if source_type == "differential_binding_region_catalog":
+            expected_peak_sha = artifact_checksum(peak_doc, ("regions",))
+            if not expected_peak_sha:
+                raise ValueError("tested-region source manifest requires a regions checksum")
+        else:
+            expected_peak_sha = artifact_checksum(peak_doc, ("peaks", "consolidated_bed", "consolidated_peaks"))
         if expected_peak_sha and expected_peak_sha != peak_sha:
             raise ValueError("peak artifact checksum does not match peak manifest")
         ref_sha = sha256(args.reference)
@@ -222,7 +227,7 @@ def main():
         else:
             replicates = peak_doc.get("replicates", [])
             if not replicates:
-                raise ValueError("consensus manifest has no replicate identity")
+                raise ValueError("peak source manifest has no replicate identity")
             record_ids = [safe_id(item.get("record_id"), "record_id") for item in replicates]
             sample_ids = [safe_id(item.get("sample_id"), "sample_id") for item in replicates]
         if len(record_ids) != len(set(record_ids)):

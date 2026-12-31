@@ -95,4 +95,29 @@ class CountingContractTest(unittest.TestCase):
             COUNT.provider_command(spec, "p.saf", "out", samples, 1)
 
 
+class TestedRegionCatalogTest(unittest.TestCase):
+    def test_catalog_rejects_conflicting_coordinates_and_bad_checksums(self):
+        projector = load("tested_regions", ROOT / "modules/local/db_tested_regions/resources/usr/bin/build_db_tested_regions.py")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            contrasts = []
+            for index in (1, 2):
+                result, manifest = root / f"{index}.tsv", root / f"{index}.json"
+                result.write_text(f"peak_id\tchrom\tstart\tend\np1\tchr1\t0\t{10 + index}\n", encoding="utf-8")
+                manifest.write_text(json.dumps({
+                    "id": f"model.contrast{index}", "type": "differential_binding_contrast", "status": "complete",
+                    "artifacts": {"results": {"sha256": projector.sha256(result)}},
+                }), encoding="utf-8")
+                contrasts.append((result, manifest))
+            bed, catalog = root / "regions.bed", root / "catalog.json"
+            with self.assertRaisesRegex(ValueError, "contrasts disagree"):
+                projector.build_catalog({"model_id": "model"}, contrasts, bed, catalog)
+            self.assertFalse(bed.exists())
+            with contrasts[1][0].open("a", encoding="utf-8") as result:
+                result.write("p2\tchr1\t21\t25\n")
+            with self.assertRaisesRegex(ValueError, "mismatched result checksum"):
+                projector.build_catalog({"model_id": "model"}, contrasts, bed, catalog)
+            self.assertFalse(catalog.exists())
+
+
 if __name__ == "__main__": unittest.main()

@@ -4,7 +4,7 @@ keywords: [chipseq, peak-annotation, validation]
 input:
   - meta: Stable annotation and source identity.
   - peaks: BED, narrowPeak, or broadPeak semantic artifact.
-  - peak_manifest: Peak Calling or Consensus manifest.
+  - peak_manifest: Peak Calling, Consensus, IDR, or Differential Binding region catalog manifest.
   - reference: Reference FASTA.
   - reference_manifest: Reference identity and checksum manifest.
   - annotation: GTF or GFF annotation.

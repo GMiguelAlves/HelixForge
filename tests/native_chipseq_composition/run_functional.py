@@ -141,6 +141,9 @@ def main():
     doc = json.loads((root / 'full/results/chipseq/chipseq_run_manifest.json').read_text())
     if not args.stub and (not doc['contrasts'] or not any(a['artifact_type'] == 'differential_binding' for a in doc['artifacts'])):
         raise AssertionError('DB-enabled terminal results missing')
+    db_roles = {'differential_binding_region_catalog', 'differential_binding_peak_gene_associations'}
+    if not db_roles <= {artifact['role'] for artifact in doc['artifacts']}:
+        raise AssertionError('DB-enabled terminal tested-region catalog or annotation missing')
     (root / 'validation.json').write_text(json.dumps(dict(status='PASS', benchmark=False, stub=args.stub,
         accepted_inputs_unchanged=None if args.only_full else True, scope='full' if args.only_full else 'all',
         continuation_plan_fanout=fanout_checks, cases=records), indent=2) + '\n')

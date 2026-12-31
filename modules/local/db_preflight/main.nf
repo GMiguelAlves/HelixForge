@@ -60,6 +60,19 @@ process DB_PREFLIGHT {
     printf '%s\n' '{"schema_version":"1.0","type":"differential_binding_request","analysis_id":"stub.condition","peak_bed":"stub.condition.bed","sample_table":"stub.condition.tsv","count_spec":"stub.condition.count.json","model_spec":"stub.condition.model.json","contrast_specs":["stub.condition--treated_vs_control.json","stub.condition--control_vs_treated.json"],"status":"stub"}' > analysis_requests/stub.condition.json
     printf 'analysis_id\ttarget\tgenome_id\tpeak_type\tconditions\tsamples\tpeaks\tcontrasts\tstatus\nstub.condition\tH3K27ac\tstub\tnarrow\tcontrol,treated\t2\t1\t2\tstub\n' > db_preflight_summary.tsv
     printf '{"status":"stub","analyses":1,"contrasts":2}\n' > db_preflight_report.json
+    python3 - '${peak_plan}' count_specs/stub.condition.count.json <<'PY'
+import csv
+import json
+import sys
+from pathlib import Path
+
+with Path(sys.argv[1]).open() as plan:
+    treatment = next(csv.DictReader(plan, delimiter=chr(9)))
+count_spec = Path(sys.argv[2])
+spec = json.loads(count_spec.read_text())
+spec.update({key: treatment[key] for key in ("dataset", "genome_id", "target")})
+count_spec.write_text(json.dumps(spec))
+PY
     printf '"DB_PREFLIGHT":\n    python: stub\n' > db_preflight.versions.yml
     printf '{"id":"%s","process":"DB_PREFLIGHT","status":"stub"}\n' '${meta.id}' > db_preflight.done
     """

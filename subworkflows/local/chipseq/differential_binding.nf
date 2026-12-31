@@ -77,14 +77,18 @@ workflow DIFFERENTIAL_BINDING {
         }
     DESEQ2_DB_MODEL(count_outputs)
 
-    contrast_plans = analysis_plans.flatMap { analysis_id, _meta, _peak_bed, _sample_table, _count_spec, _model_spec, contrast_specs_dir, _spec ->
+    contrast_plans = analysis_plans.flatMap { analysis_id, _meta, _peak_bed, _sample_table, count_spec, _model_spec, contrast_specs_dir, _spec ->
+        def design = new groovy.json.JsonSlurper().parse(count_spec.toFile())
+        def replicates = design.samples.collect { sample -> [record_id: sample.record_id, sample_id: sample.sample_id] }
         contrast_specs_dir.toFile().listFiles()
             .findAll { contrast_file -> contrast_file.name.startsWith("${analysis_id}--") && contrast_file.name.endsWith('.json') }
             .sort { contrast_file -> contrast_file.name }
             .collect { contrast_file ->
                 def contrast = new groovy.json.JsonSlurper().parse(contrast_file)
                 def meta = [id: "${analysis_id}.${contrast.id}", analysis_id: analysis_id, model_id: contrast.model_id,
-                            contrast_id: contrast.id, provider: 'deseq2']
+                            contrast_id: contrast.id, provider: 'deseq2',
+                            dataset: design.dataset, target: design.target, genome_id: design.genome_id,
+                            peak_type: design.peak_type, replicates: replicates]
                 tuple(contrast.model_id, meta, file(contrast_file))
             }
     }
