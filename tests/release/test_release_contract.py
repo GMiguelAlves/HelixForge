@@ -10,20 +10,51 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReleaseContractTest(unittest.TestCase):
-    def test_software_version_is_stable_v1(self):
+    def test_software_version_matches_release_metadata(self):
         config = (ROOT / "nextflow.config").read_text(encoding="utf-8")
-        match = re.search(r"^\s*version\s*=\s*'([^']+)'", config, re.MULTILINE)
-        self.assertIsNotNone(match)
-        self.assertEqual("1.2.0", match.group(1))
-        citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
-        self.assertIn('version: "1.2.0"', citation)
+        version_match = re.search(r"^\s*version\s*=\s*'(1\.\d+\.\d+)'", config, re.MULTILINE)
+        self.assertIsNotNone(version_match, "Expected a stable v1 software version")
+        version = version_match.group(1)
+
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        releases = re.findall(
+            r"^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$", changelog, re.MULTILINE
+        )
+        self.assertTrue(releases, "Expected dated stable releases in CHANGELOG.md")
+        self.assertEqual(version, releases[0][0])
+        citation_lines = (ROOT / "CITATION.cff").read_text(encoding="utf-8").splitlines()
+        self.assertIn(f'version: "{version}"', citation_lines)
+        self.assertIn(f"date-released: {releases[0][1]}", citation_lines)
+
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"**Current stable release: HelixForge v{version}.**", readme)
+        for relative_path in ("README.md", "docs/guides/installation.md", "docs/guides/quickstart.md"):
+            with self.subTest(path=relative_path):
+                document = (ROOT / relative_path).read_text(encoding="utf-8")
+                checkout_tags = re.findall(r"^git checkout (v[\d.]+)$", document, re.MULTILINE)
+                self.assertTrue(checkout_tags)
+                self.assertEqual({f"v{version}"}, set(checkout_tags))
 
     def test_readme_lists_only_two_latest_releases(self):
-        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
-        notes = re.findall(r'\[HelixForge (v[\d.]+) release notes\]', readme)
-        self.assertEqual(['v1.2.0', 'v1.1.0'], notes)
-        for version in notes:
-            self.assertTrue((ROOT / f'docs/releases/release-notes-{version}.md').is_file())
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        versions = re.findall(r"^## \[(\d+\.\d+\.\d+)\] - ", changelog, re.MULTILINE)
+        self.assertGreaterEqual(len(versions), 2)
+
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        notes = re.findall(
+            r"\[HelixForge (v[\d.]+) release notes\]\(docs/releases/(release-notes-v[\d.]+\.md)\)",
+            readme,
+        )
+        self.assertEqual(
+            [(f"v{version}", f"release-notes-v{version}.md") for version in versions[:2]],
+            notes,
+        )
+        index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
+        for version, filename in notes:
+            with self.subTest(version=version):
+                note = (ROOT / "docs/releases" / filename).read_text(encoding="utf-8")
+                self.assertEqual(f"# HelixForge {version}", note.splitlines()[0])
+                self.assertIn(f"(releases/{filename})", index)
 
     def test_alignment_image_pin_matches_schema_and_functional_fixture(self):
         config = (ROOT / 'nextflow.config').read_text(encoding='utf-8')

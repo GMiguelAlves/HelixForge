@@ -41,4 +41,29 @@ test -s "${smoke_root}/all/rnaseq/rnaseq_run_manifest.json"
 test -s "${smoke_root}/all/chipseq/chipseq_run_manifest.json"
 test -s "${smoke_root}/all/integration/integrative_run_manifest.json"
 
+# Check software provenance from the RNA-seq and ChIP-seq terminal producers.
+python3 - "${repo_root}/nextflow.config" \
+    "${smoke_root}/rnaseq/rnaseq/rnaseq_run_manifest.json" \
+    "${smoke_root}/chipseq/chipseq/chipseq_run_manifest.json" \
+    "${smoke_root}/all/rnaseq/rnaseq_run_manifest.json" \
+    "${smoke_root}/all/chipseq/chipseq_run_manifest.json" <<'PYTHON'
+import json
+import re
+import sys
+from pathlib import Path
+
+config = Path(sys.argv[1]).read_text(encoding="utf-8")
+version = re.search(r"(?m)^\s*version\s*=\s*'([^']+)'", config)
+if version is None:
+    raise SystemExit("Missing software version in nextflow.config")
+
+expected = version.group(1)
+for path in map(Path, sys.argv[2:]):
+    document = json.loads(path.read_text(encoding="utf-8"))
+    actual = document["run"]["helixforge_version"]
+    if actual != expected:
+        raise SystemExit(f"{path}: expected HelixForge {expected}, found {actual}")
+print(f"RNA-seq and ChIP-seq terminal manifests record HelixForge {expected}")
+PYTHON
+
 echo "All four public workflow stub smokes passed"
