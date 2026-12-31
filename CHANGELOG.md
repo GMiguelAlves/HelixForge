@@ -7,6 +7,31 @@ contract/model versions evolve independently as documented in
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-12-31
+
+### Fixed
+
+- Materialize nested ChIP-seq continuation plans before sharing them across
+  Nextflow channels. Consensus and IDR continuations preserve producer identity
+  and complete terminal artifact inventories under concurrent reads.
+- Align software version metadata and release documentation. RNA-seq and
+  ChIP-seq terminal smoke tests verify the version recorded in provenance.
+
+### Documentation
+
+- Add ChromstaR, PeakRanger and MACS2 to the roadmap as optional providers for
+  published ChIP-seq methods.
+
+## [1.2.5] - 2026-10-20
+
+### Added
+
+- Add opt-in regional consensus from nf-core/chipseq 2.1.0 and HOMER annotation.
+  The regional method keeps candidates called by at least one library by
+  default and records library support separately.
+- Flag tied nearest-TSS gene assignments while preserving the selected HOMER
+  gene. Compatibility consensus and annotation methods remain available.
+
 ### Documentation
 
 - Add an RNA-seq API overview and symmetric RNA/ChIP contract navigation.

@@ -33,7 +33,7 @@ python3 -m pip install -r requirements-dev.txt
 ```bash
 git clone https://github.com/GMiguelAlves/HelixForge.git
 cd HelixForge
-git checkout v1.2.0
+git checkout v1.2.6
 curl -fsSL https://get.nextflow.io | NXF_VER=25.10.7 bash
 chmod +x nextflow
 ```
@@ -70,7 +70,7 @@ approved by the site. HelixForge processes never call `sbatch` themselves.
 Use the stable release tag rather than assuming that `master` is immutable:
 
 ```bash
-git checkout v1.2.0
+git checkout v1.2.6
 ```
 
 ## Troubleshooting

@@ -5,7 +5,7 @@ and cross-assay molecular evidence integration. It preserves explicit
 scientific contracts, provenance, and deterministic outputs while remaining
 ready for future assay providers.
 
-**Current stable release: HelixForge v1.2.0.** The frozen v1 scientific baselines retain an
+**Current stable release: HelixForge v1.2.6.** The frozen v1 scientific baselines retain an
 overall benchmark classification of `PASS_WITH_LIMITATIONS`; the documented
 limitations bound the validated scope without indicating a central scientific
 implementation failure.
@@ -58,7 +58,7 @@ scientific analysis or download biological data.
 ```bash
 git clone https://github.com/GMiguelAlves/HelixForge.git
 cd HelixForge
-git checkout v1.2.0
+git checkout v1.2.6
 curl -fsSL https://get.nextflow.io | NXF_VER=25.10.7 bash
 NEXTFLOW="$PWD/nextflow" bin/helixforge-doctor
 ./nextflow run . -profile test -stub-run \
@@ -138,8 +138,8 @@ Start at the [documentation index](docs/index.md):
 - [Architecture](docs/architecture/architecture.md)
 - [Roadmap](docs/roadmap.md)
 - [Developer guide](docs/guides/developer-guide.md)
-- [HelixForge v1.2.0 release notes](docs/releases/release-notes-v1.2.0.md)
-- [HelixForge v1.1.0 release notes](docs/releases/release-notes-v1.1.0.md)
+- [HelixForge v1.2.6 release notes](docs/releases/release-notes-v1.2.6.md)
+- [HelixForge v1.2.5 release notes](docs/releases/release-notes-v1.2.5.md)
 
 The same curated user documentation is published in the
 [GitHub Wiki](https://github.com/GMiguelAlves/HelixForge/wiki).

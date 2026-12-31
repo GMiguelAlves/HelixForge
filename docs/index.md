@@ -104,7 +104,9 @@ available when they were written.
 
 ## Releases and legacy migration — `releases/` and `legacy/`
 
-- [v1.2.0 notes](releases/release-notes-v1.2.0.md) ·
+- [v1.2.6 notes](releases/release-notes-v1.2.6.md) ·
+  [v1.2.5 notes](releases/release-notes-v1.2.5.md) ·
+  [v1.2.0 notes](releases/release-notes-v1.2.0.md) ·
   [v1.1.0 notes](releases/release-notes-v1.1.0.md) ·
   [v1.0.2 notes](releases/release-notes-v1.0.2.md) ·
   [v1.0.1 notes](releases/release-notes-v1.0.1.md) ·
